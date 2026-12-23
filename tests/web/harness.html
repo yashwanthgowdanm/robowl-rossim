@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+const w = new Worker("../../docs/js/worker.js", { type: "module" });
+const q = new URLSearchParams(location.search), out = [];
+const ask = m => new Promise((res, rej) => { w.onmessage = e => { if (e.data.type === "progress") return; e.data.type === "error" ? rej(Error(e.data.message)) : res(e.data); }; w.postMessage(m); });
+await new Promise(r => w.onmessage = e => e.data.type === "loaded" && r());
+const t0 = performance.now(); await ask({ type: "init" }); const tInit = performance.now() - t0;
+const D = await (await fetch("../../docs/data/robowl.json")).json();
+for (const spec of JSON.parse(q.get("cases"))) {
+  const [name, side, realism, h, mass, cond] = spec;
+  const body = { height: h ?? 1.75, mass: mass ?? 75, side };
+  await ask({ type: "body", body });
+  const d = D.repertoire[name];
+  const t = performance.now();
+  try {
+    const r = (await ask({ type: "bowl", order: { delivery: d, cond: { roughness: d.roughness, ...(cond || {}) }, body, realism, seed: 3 } })).result;
+    out.push({ name, side, ok: r.ok, note: r.note, speed: r.speed, length: r.length, line: r.line, swing: r.swing, turn: r.turn, rpm: r.rpm, ms: performance.now() - t, sim_ms: r.compute_ms, frames: r.times?.length });
+  } catch (e) { out.push({ name, side, error: e.message }); }
+}
+document.body.textContent = JSON.stringify({ init_ms: tInit, out }); document.title = "done";
+</script>

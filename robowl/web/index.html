@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robowl</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#101613;--panel:#1a231e;--line:#2d3a33;--ink:#f3f6f1;--dim:#a3b1a8;--ball:#d2323a;--ball2:#b0252d;--go:#f2c230;--off:#6fb7e8;
+  font-family:Inter,"Segoe UI",Roboto,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{max-width:880px;margin:0 auto;padding:18px;display:grid;gap:14px;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,canvas:focus-visible,summary:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:0}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{flex:1;min-height:48px;padding:0 18px;border:0;border-radius:9px;background:none;color:var(--dim);font-weight:600;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#balls{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#balls button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:104px;padding:10px 4px;background:var(--panel);border:2px solid var(--line);border-radius:14px;font-size:16px;font-weight:600}
+#balls button[aria-pressed=true]{border-color:var(--go);background:#262b1c}
+#balls svg{width:46px;height:46px}
+.mid{display:grid;grid-template-columns:minmax(0,290px) minmax(0,1fr);gap:14px}
+.mapwrap{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.mapwrap p{margin:0;font-size:15px;color:var(--dim)}
+canvas{display:block;width:100%;border-radius:8px;touch-action:none}
+.ctl{display:grid;gap:12px;align-content:start}
+label.sl{display:grid;grid-template-columns:1fr auto;gap:2px 12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:17px;font-weight:600}
+label.sl output{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+label.sl input{grid-column:1/-1;width:100%;height:40px;margin:0;accent-color:var(--go);touch-action:pan-y}
+.go{display:grid;grid-template-columns:1fr 76px;gap:10px}
+#bowl{min-height:76px;border:0;border-radius:16px;background:var(--ball);font-size:28px;font-weight:800}
+#bowl:active{background:var(--ball2)}
+#bowl:disabled{background:#5a3033;color:#d9c3c4;cursor:progress}
+#mic{border:2px solid var(--line);border-radius:16px;background:var(--panel)}
+#mic svg{width:30px;height:30px}
+#mic.on{background:var(--ball);border-color:var(--ball)}
+#say{min-height:24px;margin:0;font-size:17px;color:var(--dim)}
+#say.bad{color:#ff9a8f}
+#res{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+#res h2{margin:0 0 8px;font-size:22px}
+#res dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:5px 14px;font-size:17px;align-content:start}
+#res dt{color:var(--dim)} #res dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+#view{background:#0b100d;border-radius:8px;width:100%;aspect-ratio:16/10}
+#replay{margin-top:8px;width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:none;font-weight:600}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:0 16px}
+summary{min-height:52px;display:flex;align-items:center;font-weight:600;font-size:17px;cursor:pointer}
+summary::after{content:"+";margin-left:auto;font-size:24px;color:var(--dim)} details[open] summary::after{content:"\2212"}
+details .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:0 0 16px}
+details label.sl{border-color:transparent;background:#141c18}
+@media(max-width:640px){#balls{grid-template-columns:repeat(2,1fr)}#balls button{flex-direction:row;min-height:60px;padding:8px 12px}#balls svg{width:36px;height:36px}.mid,#res,details .grid{grid-template-columns:1fr}.mapwrap canvas{max-width:300px;margin:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Robowl</h1>
+  <div class="seg" role="group" aria-label="Bowling arm" id="arm"><button data-v="left">Left arm</button><button data-v="right">Right arm</button></div>
+</header>
+<div id="balls" role="group" aria-label="Delivery"></div>
+<div class="mid">
+  <div class="mapwrap">
+    <canvas id="map" width="532" height="920" tabindex="0" role="application" aria-label="Target on the pitch. Arrow keys move it."></canvas>
+    <p id="where"></p>
+  </div>
+  <div class="ctl">
+    <label class="sl">Speed <output id="speedO"></output><input id="speed" type="range" step="1"></label>
+    <label class="sl">Release height <output id="heightO"></output><input id="height" type="range" min="1.95" max="2.25" step="0.01"></label>
+    <label class="sl">Ball wear <output id="wearO"></output><input id="wear" type="range" min="0" max="1" step="0.05"></label>
+    <div class="seg" role="group" aria-label="Pitch" id="pitch"><button data-v="green">Green</button><button data-v="hard">Hard</button><button data-v="dust">Dusty</button></div>
+    <div class="go">
+      <button id="bowl">Bowl</button>
+      <button id="mic" aria-label="Speak an order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </div>
+    <p id="say" role="status">Pick a ball, tap the pitch, then Bowl.</p>
+  </div>
+</div>
+<section id="res" hidden>
+  <div><canvas id="view" width="640" height="400"></canvas><button id="replay">Watch replay</button></div>
+  <div><h2 id="rname"></h2><dl id="nums"></dl></div>
+</section>
+<details><summary>Weather, body size and realism</summary>
+  <div class="grid">
+    <label class="sl">Cross wind <output id="windO"></output><input id="wind" type="range" min="-10" max="10" step="1" value="0"></label>
+    <label class="sl">Temperature <output id="tempO"></output><input id="temp" type="range" min="0" max="45" step="1" value="25"></label>
+    <label class="sl">Humidity <output id="humidityO"></output><input id="humidity" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+    <label class="sl">Altitude <output id="altitudeO"></output><input id="altitude" type="range" min="0" max="2500" step="50" value="0"></label>
+    <label class="sl">Body height <output id="bodyHeightO"></output><input id="bodyHeight" type="range" min="1.55" max="2.0" step="0.01" value="1.75"></label>
+    <label class="sl">Body weight <output id="bodyMassO"></output><input id="bodyMass" type="range" min="50" max="110" step="1" value="75"></label>
+    <label class="sl" style="grid-column:1/-1">Machine imperfection <output id="realismO"></output><input id="realism" type="range" min="0" max="2" step="0.5" value="1"></label>
+  </div>
+</details>
+<script>
+const $=id=>document.getElementById(id), S={arm:'right',delivery:'outswinger',length:5,line:.1,pitch:'hard'};
+let O, hist=[], last=null, busy=false;
+const fmt={speed:v=>v+' km/h',height:v=>(+v).toFixed(2)+' m',wear:v=>v<.2?'New':v<.55?'Worn':v<.8?'Old':'Very old',wind:v=>v==0?'Calm':Math.abs(v)+' m/s '+(v>0?'to off':'to leg'),
+ temp:v=>v+' °C',humidity:v=>Math.round(v*100)+'%',altitude:v=>v+' m',bodyHeight:v=>(+v).toFixed(2)+' m',bodyMass:v=>v+' kg',realism:v=>({0:'Perfect',.5:'Very good',1:'Good hardware',1.5:'Average',2:'Cheap hardware'})[v]};
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const show=()=>{for(const k in fmt)$(k+'O').textContent=fmt[k]($(k).value);
+ for(const g of['arm','pitch'])for(const b of $(g).children)b.setAttribute('aria-pressed',b.dataset.v==S[g]);
+ for(const b of $('balls').children)b.setAttribute('aria-pressed',b.dataset.v==S.delivery); draw();};
+const say=(t,bad)=>{$('say').textContent=t;$('say').className=bad?'bad':''};
+function icon(d){const a=d.kind=='pace'?d.seam:d.palm>0?60:-60,col='#d2323a';
+ const spin=d.palm?`<path d="M${d.palm>0?'8 40 A 26 26 0 0 0 40 46':'44 40 A 26 26 0 0 1 12 46'}" fill="none" stroke="#f2c230" stroke-width="3" stroke-linecap="round"/><path d="${d.palm>0?'M40 46l-7-4m7 4l-6 5':'M12 46l7-4m-7 4l6 5'}" stroke="#f2c230" stroke-width="3" stroke-linecap="round"/>`:'';
+ return `<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="24" r="19" fill="${col}"/><g transform="rotate(${-a} 26 24)"><path d="M26 5V43" stroke="#f3ead6" stroke-width="2.5"/><path d="M22.5 7V41M29.5 7V41" stroke="#f3ead6" stroke-width="1.4" stroke-dasharray="3 2.4"/></g>${spin}</svg>`}
+function pick(name,keep){const d=O.deliveries.find(x=>x.name==name);S.delivery=name;const[lo,hi]=O.limits.speed[d.kind];$('speed').min=lo;$('speed').max=hi;
+ if(!keep){$('speed').value=d.speed;$('height').value=d.height;$('wear').value=d.roughness;S.length=d.length;S.line=d.line}show()}
+// ---- pitch map: batter's stumps at the top, off side on the left as the bowler sees it
+const C=$('map'),X=C.getContext('2d'),L0=-.4,L1=11.6,HW=1.0;
+const px=y=>266-y/HW*230, py=l=>60+(l-L0)/(L1-L0)*830;
+const COL={green:'#85975a',hard:'#bda377',dust:'#b88a5e'};
+function draw(){if(!O)return;X.fillStyle='#2f5a32';X.fillRect(0,0,532,920);X.fillStyle=COL[S.pitch];X.fillRect(36,0,460,920);
+ const z=[[0.2,2,'Yorker'],[2,4.5,'Full'],[4.5,7.5,'Good length'],[7.5,11.6,'Short']];X.font='600 22px Inter,system-ui,sans-serif';X.textAlign='right';
+ z.forEach(([a,b,t],i)=>{X.fillStyle=i%2?'rgba(255,255,255,.10)':'rgba(0,0,0,.07)';X.fillRect(36,py(a),460,py(b)-py(a));X.fillStyle='rgba(20,20,10,.72)';X.fillText(t,484,py(a)+30)});
+ X.fillStyle='#fff';X.fillRect(20,py(0)-2,492,4);X.fillRect(0,py(1.22)-2,532,4);
+ for(const y of[-.095,0,.095]){X.fillStyle='#f3c873';X.beginPath();X.arc(px(y),py(0),9,0,7);X.fill();X.strokeStyle='#5b4312';X.lineWidth=2;X.stroke()}
+ hist.forEach((h,i)=>{const on=i==hist.length-1;X.strokeStyle=on?'#fff':'rgba(255,255,255,.28)';X.lineWidth=on?5:2.5;X.beginPath();h.path.forEach((p,k)=>{const a=px(p[1]),b=py(18.9-p[0]);k?X.lineTo(a,b):X.moveTo(a,b)});X.stroke();
+  if(!h.fullToss){X.fillStyle=on?'#d2323a':'rgba(210,50,58,.45)';X.beginPath();X.arc(px(h.bounce[1]),py(18.9-h.bounce[0]),on?13:8,0,7);X.fill()}});
+ X.strokeStyle='#f2c230';X.lineWidth=5;X.beginPath();X.arc(px(S.line),py(S.length),26,0,7);X.stroke();X.beginPath();X.moveTo(px(S.line)-38,py(S.length));X.lineTo(px(S.line)+38,py(S.length));X.moveTo(px(S.line),py(S.length)-38);X.lineTo(px(S.line),py(S.length)+38);X.stroke();
+ const n=S.length<2?'Yorker length':S.length<4.5?'Full':S.length<7.5?'Good length':'Short',l=S.line>.25?'outside off':S.line>.05?'off stump':S.line>-.05?'middle stump':S.line>-.15?'leg stump':'down leg';
+ $('where').textContent=`${n}, ${S.length.toFixed(1)} m out, to hit ${l}`.replace('to hit outside','heading outside').replace('to hit down','heading down')}
+function move(e){const r=C.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*532,y=(e.clientY-r.top)/r.height*920;
+ S.line=Math.min(.6,Math.max(-.5,(266-x)/230*HW));S.length=Math.min(11,Math.max(.5,(y-60)/830*(L1-L0)+L0));draw()}
+C.onpointerdown=e=>{C.setPointerCapture(e.pointerId);move(e);C.onpointermove=move};C.onpointerup=C.onpointercancel=()=>C.onpointermove=null;
+C.onkeydown=e=>{const k={ArrowUp:[0,-.25],ArrowDown:[0,.25],ArrowLeft:[.02,0],ArrowRight:[-.02,0]}[e.key];if(!k)return;e.preventDefault();S.line=Math.min(.6,Math.max(-.5,S.line+k[0]));S.length=Math.min(11,Math.max(.5,S.length+k[1]));draw()};
+async function post(u,b,raw){const r=await fetch(u,{method:'POST',body:raw?b:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error||'Something went wrong');return j}
+async function bowl(){if(busy)return;busy=true;$('bowl').disabled=true;$('bowl').textContent='Bowling';say('Finding the stumps and bowling.');
+ const poll=setInterval(async()=>{try{const t=(await(await fetch('/api/status')).json()).text;if(t)say('Practising. '+t)}catch{}},900);
+ try{const q={...S};for(const k in fmt)q[k]=+$(k).value;const r=await post('/api/bowl',q);last=r;hist.push(r);hist=hist.slice(-12);result(r);
+  say((r.hit?'Hits the stumps.':r.fullToss?'Full toss.':'Misses the stumps.')+(r.notes.length?' Note: '+r.notes.join(', ')+'.':''))}
+ catch(e){say(cap(e.message)+(/slip|stuck/.test(e.message)?'. Try a slower ball.':'.'),1)}
+ clearInterval(poll);busy=false;$('bowl').disabled=false;$('bowl').textContent='Bowl';draw()}
+function result(r){$('res').hidden=false;$('rname').textContent=cap(r.name);const side=(v,u)=>v==0?'none':Math.abs(v)+u+(v>0?' away':' in');
+ const rows=[['Speed',r.speed+' km/h'],['Spin',r.rpm+' rpm'],['Swing in the air',side(r.swing,' cm')],['Turn off the pitch',side(r.turn,'°')],['Pitched',r.fullToss?'full toss':r.length.toFixed(1)+' m out'],['Height at stumps',r.z.toFixed(2)+' m'],['Release height',r.height.toFixed(2)+' m'],['Aim corrected by eye',r.eye&&r.eye.found?Math.abs(r.eye.bearing).toFixed(1)+'°':'not seen']];
+ $('nums').innerHTML=rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');side2(r)}
+// side-on view until the 3D replay is asked for
+function side2(r){const v=$('view').getContext('2d');const fx=x=>20+(x+.5)/20*600,fz=z=>330-z*95;v.fillStyle='#0b100d';v.fillRect(0,0,640,400);v.fillStyle=COL[S.pitch];v.fillRect(0,330,640,10);v.fillStyle='#2f5a32';v.fillRect(0,340,640,60);
+ v.fillStyle='#f3c873';v.fillRect(fx(18.9)-3,fz(.711),6,.711*95);v.strokeStyle='#f3f6f1';v.lineWidth=4;v.lineJoin='round';v.beginPath();r.path.forEach((p,i)=>i?v.lineTo(fx(p[0]),fz(p[2])):v.moveTo(fx(p[0]),fz(p[2])));v.stroke();
+ if(!r.fullToss){v.fillStyle='#d2323a';v.beginPath();v.arc(fx(r.bounce[0]),330,8,0,7);v.fill()}v.fillStyle='#a3b1a8';v.font='20px Inter,system-ui,sans-serif';v.fillText('Side view',20,34)}
+$('replay').onclick=async()=>{if(!last)return;const r=last,b=$('replay');b.disabled=true;const v=$('view').getContext('2d');let i=0;
+ try{await post('/api/replay/'+r.id,{});for(;;){const s=await(await fetch('/api/replay/'+r.id)).json();if(!s.done&&s.frames<i+2){b.textContent='Drawing the replay';await new Promise(f=>setTimeout(f,200));if(s.frames<=i)continue}
+  if(i>=s.frames)break;const im=new Image;im.src=`/api/replay/${r.id}/${i}`;await im.decode();v.drawImage(im,0,0);i++;await new Promise(f=>setTimeout(f,s.done?38:60))}}catch(e){say('The replay could not be drawn on this computer.',1)}
+ b.disabled=false;b.textContent='Watch replay'};
+let rec=null;
+$('mic').onclick=async()=>{if(rec){rec();return}try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),A=new AudioContext(),n=A.createScriptProcessor(4096,1,1),buf=[];A.createMediaStreamSource(st).connect(n);n.connect(A.destination);n.onaudioprocess=e=>buf.push(e.inputBuffer.getChannelData(0).slice());
+ $('mic').classList.add('on');say('Listening. Try “bowl a leg break on a dusty pitch”.');const to=setTimeout(()=>rec&&rec(),6000);
+ rec=async()=>{rec=null;clearTimeout(to);$('mic').classList.remove('on');st.getTracks().forEach(t=>t.stop());n.disconnect();const all=new Float32Array(buf.reduce((a,b)=>a+b.length,0));let o=0;for(const b of buf){all.set(b,o);o+=b.length}
+  const k=A.sampleRate/16000,N=Math.floor(all.length/k),w=new DataView(new ArrayBuffer(44+N*2)),s=(p,t)=>[...t].forEach((c,i)=>w.setUint8(p+i,c.charCodeAt()));s(0,'RIFF');w.setUint32(4,36+N*2,1);s(8,'WAVEfmt ');w.setUint32(16,16,1);w.setUint16(20,1,1);w.setUint16(22,1,1);w.setUint32(24,16000,1);w.setUint32(28,32000,1);w.setUint16(32,2,1);w.setUint16(34,16,1);s(36,'data');w.setUint32(40,N*2,1);
+  for(let i=0;i<N;i++){let a=0,c=0;for(let j=Math.floor(i*k);j<Math.floor((i+1)*k);j++){a+=all[j];c++}w.setInt16(44+i*2,Math.max(-1,Math.min(1,a/Math.max(1,c)))*32767,1)}A.close();
+  try{const r=await post('/api/voice',w.buffer,1);apply(r);say('Heard “'+r.heard+'”. Press Bowl to confirm.')}catch(e){say(cap(e.message)+'. Try again, or tap a ball.',1)}}}
+ catch{say('No microphone available. Tap a ball instead.',1)}};
+function apply(r){S.arm=r.arm||S.arm;S.pitch=r.pitch;S.length=r.length;S.line=r.line;pick(r.delivery,1);$('speed').value=r.speed;$('height').value=r.height;$('wear').value=r.wear;show()}
+for(const g of['arm','pitch'])$(g).onclick=e=>{const v=e.target.dataset.v;if(v){S[g]=v;if(g=='arm')hist=[];show()}};
+for(const k in fmt)$(k).oninput=show;
+$('bowl').onclick=bowl;
+fetch('/api/options').then(r=>r.json()).then(o=>{O=o;$('balls').innerHTML=o.deliveries.map(d=>`<button data-v="${d.name}">${icon(d)}<span>${cap(d.name)}</span></button>`).join('');$('balls').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.v)};pick('outswinger')}).catch(()=>say('Cannot reach the robot. Is the server running?',1));
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+mujoco>=4.2
+numpy
+scipy
+opencv-python-headless
+pocketsphinx
+# optional
+sounddevice     # live microphone for bowl.py --listen (the touchscreen uses the browser's microphone)
+pytest          # tests
+cairocffi       # make_video.py, which also needs ffmpeg, espeak-ng, playwright and Chrome
+playwright
