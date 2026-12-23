@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robowl: a robot that bowls</title>
+<meta name="description" content="Live physics simulator of a human-sized robot that bowls a cricket ball with five-finger hands. Runs MuJoCo in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23d2323a'/%3E%3Cpath d='M16 2v28' stroke='%23f3ead6' stroke-width='2'/%3E%3C/svg%3E">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+<style>
+:root{--bg:#101613;--panel:#18211c;--raise:#1f2a24;--line:#2c3a32;--ink:#f3f6f1;--dim:#a3b1a8;--ball:#d2323a;--ball2:#b0252d;--go:#f2c230;
+  font-family:Inter,"Segoe UI",Roboto,system-ui,sans-serif;color:var(--ink);background:var(--bg);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+body{display:grid;grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh}
+header{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em}
+header p{margin:0;color:var(--dim);font-size:14px;flex:1;min-width:0}
+header a,header button.link{color:var(--ink);background:none;border:1px solid var(--line);border-radius:10px;padding:8px 12px;text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap}
+main{position:relative;min-height:0;background:#0b100d}
+#view{display:block;width:100%;height:100%;touch-action:none}
+.over{position:absolute;display:flex;gap:6px;flex-wrap:wrap}
+#cams{top:12px;left:12px}
+.chip{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(10,14,12,.72);font-size:14px;font-weight:600;backdrop-filter:blur(6px)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#play{left:12px;right:12px;bottom:12px;align-items:center;flex-wrap:nowrap;background:rgba(10,14,12,.72);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:6px 10px;backdrop-filter:blur(6px)}
+#play button{min-width:44px;min-height:40px;border:0;background:none;font-size:18px}
+#scrub{flex:1;accent-color:var(--go);min-width:60px}
+#play select{background:var(--raise);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:0 6px}
+#clock{font-variant-numeric:tabular-nums;color:var(--dim);font-size:13px;min-width:74px;text-align:right}
+#banner{top:50%;left:50%;transform:translate(-50%,-50%);flex-direction:column;align-items:center;gap:12px;background:rgba(10,14,12,.86);border:1px solid var(--line);border-radius:16px;padding:22px 28px;text-align:center;max-width:min(420px,90%)}
+#banner b{font-size:19px} #banner span{color:var(--dim);font-size:15px}
+.bar{width:220px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:30%;background:var(--go);animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+@media (prefers-reduced-motion:reduce){.bar i{animation:none;width:100%}}
+#caption{top:62px;left:12px;max-width:min(520px,calc(100% - 24px));background:rgba(10,14,12,.72);border-radius:10px;padding:8px 12px;font-size:14px;color:var(--dim)}
+aside{overflow-y:auto;border-left:1px solid var(--line);padding:14px;display:grid;gap:12px;align-content:start}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{flex:1;min-height:44px;border:0;border-radius:9px;background:none;color:var(--dim);font-weight:600;white-space:nowrap;padding:0 8px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+h2{margin:6px 0 -4px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+#balls{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#balls button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:78px;padding:8px 2px;background:var(--panel);border:2px solid var(--line);border-radius:12px;font-size:12.5px;font-weight:600;line-height:1.15}
+#balls button[aria-pressed=true]{border-color:var(--go);background:#262b1c}
+#balls svg{width:34px;height:34px}
+.target{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:start}
+#map{width:100%;border-radius:8px;touch-action:none;cursor:crosshair;display:block}
+.target p{margin:0;font-size:14px;color:var(--dim)} .target p b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+label.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px;font-weight:600}
+label.sl output{font-weight:800;font-variant-numeric:tabular-nums}
+label.sl input{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--go)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+form.say{display:flex;gap:6px}
+form.say input{flex:1;min-width:0;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 12px}
+form.say button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raise);padding:0 14px;font-weight:600}
+#bowl{min-height:64px;border:0;border-radius:14px;background:var(--ball);font-size:24px;font-weight:800}
+#bowl:hover{background:#dc3b43} #bowl:active{background:var(--ball2)}
+#bowl:disabled{background:#5a3033;color:#d9c3c4;cursor:progress}
+#msg{margin:0;min-height:20px;font-size:14px;color:var(--dim)} #msg.bad{color:#ff9a8f}
+#res{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+#res h3{margin:0 0 8px;font-size:18px;display:flex;justify-content:space-between;gap:8px}
+#res h3 small{font-size:14px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--raise)}
+#res h3 small.hit{background:var(--go);color:#1a1a10}
+#res dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14.5px}
+#res dt{color:var(--dim)} #res dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+#res p{margin:8px 0 0;font-size:13px;color:var(--dim)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 12px}
+summary{min-height:46px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+summary::after{content:"+";margin-left:auto;font-size:22px;color:var(--dim)} details[open] summary::after{content:"\2212"}
+details .two{padding-bottom:12px} details label.sl{background:#141c18;border-color:transparent}
+details .note{font-size:13px;color:var(--dim);margin:0 0 12px}
+dialog{max-width:min(680px,94vw);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:22px 24px;line-height:1.55}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{color:var(--ink);font-size:22px;text-transform:none;letter-spacing:0;margin:0 0 6px}
+dialog h3{margin:16px 0 4px;font-size:16px} dialog p,dialog li{font-size:15px;color:#d4ddd7} dialog a{color:var(--go)}
+dialog form button{margin-top:10px;min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:700}
+@media (max-width:900px){
+  body{grid-template-columns:1fr;grid-template-rows:auto 56vh auto;height:auto}
+  aside{border-left:0;overflow:visible}
+  header p{display:none}
+  #balls{grid-template-columns:repeat(5,1fr)} #balls span{font-size:11px}
+}
+@media (max-width:420px){.target{grid-template-columns:120px 1fr} #cams .chip{padding:0 10px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Robowl</h1>
+  <p>A human-sized robot that bowls a cricket ball with five-finger hands. Every ball is simulated live in your browser.</p>
+  <button class="link" id="aboutBtn">How it works</button>
+  <a id="repo" href="#" hidden>Code on GitHub</a>
+</header>
+<main>
+  <canvas id="view" aria-label="3D view of the robot and pitch. Drag to look around."></canvas>
+  <div class="over" id="cams" role="group" aria-label="Camera">
+    <button class="chip" data-v="broadcast">Behind</button><button class="chip" data-v="side">Side on</button>
+    <button class="chip" data-v="batter">Batter</button><button class="chip" data-v="hand">Hand</button><button class="chip" data-v="free">Free</button>
+  </div>
+  <div class="over" id="caption" hidden></div>
+  <div class="over" id="banner"><b id="bannerT">Loading the simulator</b><span id="bannerS">Physics engine and robot model, about 15 MB the first time</span><div class="bar"><i></i></div></div>
+  <div class="over" id="play" hidden>
+    <button id="playBtn" aria-label="Play">&#9654;</button>
+    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Playback position">
+    <span id="clock">0.00 s</span>
+    <select id="rate" aria-label="Playback speed"><option value="auto">Auto slow-mo</option><option value="0.05">1/20 speed</option><option value="0.2">1/5 speed</option><option value="0.5">1/2 speed</option><option value="1">Real time</option></select>
+  </div>
+</main>
+<aside>
+  <div class="seg" role="group" aria-label="Bowling arm" id="arm"><button data-v="left">Left arm</button><button data-v="right">Right arm</button></div>
+  <h2>Delivery</h2>
+  <div id="balls" role="group" aria-label="Delivery"></div>
+  <h2>Where it should land</h2>
+  <div class="target">
+    <canvas id="map" width="300" height="520" tabindex="0" role="application" aria-label="Target on the pitch. Arrow keys move it."></canvas>
+    <p id="where"></p>
+  </div>
+  <div class="two">
+    <label class="sl">Speed <output id="speedO"></output><input id="speed" type="range" step="1"></label>
+    <label class="sl">Release height <output id="heightO"></output><input id="height" type="range" min="1.95" max="2.25" step="0.01"></label>
+  </div>
+  <label class="sl">Ball wear <output id="wearO"></output><input id="wear" type="range" min="0" max="1" step="0.05"></label>
+  <div class="seg" role="group" aria-label="Pitch" id="pitch"><button data-v="green">Green pitch</button><button data-v="hard">Hard</button><button data-v="dust">Dusty</button></div>
+  <form class="say" id="say"><input id="order" placeholder="Or type: leg break on a dusty pitch, left arm" aria-label="Type an order"><button>Set</button></form>
+  <button id="bowl" disabled>Bowl</button>
+  <p id="msg" role="status"></p>
+  <section id="res" hidden aria-live="polite"><h3><span id="rname"></span><small id="rhit"></small></h3><dl id="nums"></dl><p id="rnote"></p></section>
+  <details><summary>Weather</summary>
+    <div class="two">
+      <label class="sl">Cross wind <output id="windYO"></output><input id="windY" type="range" min="-10" max="10" step="1" value="0"></label>
+      <label class="sl">Head/tail wind <output id="windXO"></output><input id="windX" type="range" min="-10" max="10" step="1" value="0"></label>
+      <label class="sl">Temperature <output id="tempO"></output><input id="temp" type="range" min="0" max="45" step="1" value="25"></label>
+      <label class="sl">Humidity <output id="humidityO"></output><input id="humidity" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+      <label class="sl" style="grid-column:1/-1">Altitude <output id="altitudeO"></output><input id="altitude" type="range" min="0" max="2500" step="50" value="0"></label>
+    </div>
+  </details>
+  <details><summary>Robot body</summary>
+    <p class="note">Sizes follow average human proportions. A new size practises three balls before it bowls.</p>
+    <div class="two">
+      <label class="sl">Height <output id="bodyHO"></output><input id="bodyH" type="range" min="1.55" max="2.0" step="0.01" value="1.75"></label>
+      <label class="sl">Weight <output id="bodyMO"></output><input id="bodyM" type="range" min="50" max="110" step="1" value="75"></label>
+      <label class="sl" style="grid-column:1/-1">Machine imperfection <output id="realismO"></output><input id="realism" type="range" min="0" max="2" step="0.5" value="1"></label>
+    </div>
+  </details>
+</aside>
+<dialog id="about">
+  <h2>How Robowl works</h2>
+  <p>This page runs the same physics simulation as the project's Python code, compiled to WebAssembly. Nothing is pre-recorded: each press of Bowl simulates the swing, the fingers and the ball's flight from scratch.</p>
+  <h3>The robot</h3>
+  <ul>
+    <li>Average adult proportions: 1.75 m and 75 kg by default, adjustable.</li>
+    <li>Two 7-joint arms (shoulder 3, elbow, forearm roll, wrist 2) on a moving trunk. Either arm can bowl.</li>
+    <li>Five-finger hands based on the open-source TetherIA Aero Hand Open, pulled by cables, with stronger motors.</li>
+    <li>A model predictive controller plans motor torques every millisecond within each motor's limits.</li>
+  </ul>
+  <h3>The ball</h3>
+  <ul>
+    <li>Held only by friction. At release the thumb opens and the ball rolls out under the fingertips, which spins it. Turning the forearm decides which way it spins.</li>
+    <li>Swing, reverse swing, drag and lift use published wind-tunnel measurements. The bounce depends on the pitch.</li>
+    <li>The robot learned each delivery by reinforcement learning on an imperfect machine.</li>
+  </ul>
+  <h3>Limits</h3>
+  <ul>
+    <li>Pitch friction and seam movement off the pitch are estimates.</li>
+    <li>Fast balls spin more than a human bowler's, about 1,900 rpm.</li>
+    <li>The camera that finds the stumps and voice orders run in the Python version only.</li>
+  </ul>
+  <p>Physics: <a href="https://github.com/google-deepmind/mujoco" rel="noopener">MuJoCo</a> (Apache-2.0). Graphics: <a href="https://threejs.org" rel="noopener">three.js</a> (MIT). Hand: <a href="https://github.com/google-deepmind/mujoco_menagerie" rel="noopener">Aero Hand Open from MuJoCo Menagerie</a> (Apache-2.0).</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
